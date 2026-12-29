@@ -789,6 +789,7 @@ export async function fetchSingleStudentData(studentId, code) {
 let pendingStudentWrites = new Map()
 let pendingStudentDeletes = new Set()
 let globalConfigDirty = false
+let brandConfigDirty = false
 let globalConfigTimestamp = ''
 let saveQueue = Promise.resolve()
 
@@ -811,6 +812,7 @@ function loadPendingQueue() {
 
     if (parsed.globalConfigDirty) {
       globalConfigDirty = parsed.globalConfigDirty
+      brandConfigDirty = Boolean(parsed.brandConfigDirty)
       globalConfigTimestamp =
         parsed.globalConfigTimestamp || createId()
     }
@@ -827,6 +829,7 @@ function persistPendingQueue() {
       writes: Array.from(pendingStudentWrites.entries()),
       deletes: Array.from(pendingStudentDeletes),
       globalConfigDirty,
+      brandConfigDirty,
       globalConfigTimestamp,
     }
 
@@ -840,6 +843,25 @@ function persistPendingQueue() {
 }
 
 loadPendingQueue()
+
+export async function fetchBrandConfig() {
+  const localData = loadData()
+
+  try {
+    const { data: configRow, error } = await supabase
+      .from('config')
+      .select('brand')
+      .eq('id', 'global')
+      .maybeSingle()
+
+    if (error) throw error
+
+    return { brand: configRow?.brand || localData.brand }
+  } catch (error) {
+    console.error('Erro ao carregar a marca:', error)
+    return { brand: localData.brand }
+  }
+}
 
 export async function fetchData() {
   const localData = loadData()
@@ -884,10 +906,17 @@ export async function fetchData() {
     }
 
     if (!globalConfigDirty) {
+      // A logo pode estar embutida em brand como data URL grande.
+      // Se este aparelho já tem a marca salva, não baixa brand de novo;
+      // busca só plano e biblioteca, que são leves.
+      const configColumns = localData.brand?.logo
+        ? 'plan, exercises_library, updated_at'
+        : 'brand, plan, exercises_library, updated_at'
+
       const { data: configRow, error: configError } =
         await supabase
           .from('config')
-          .select('*')
+          .select(configColumns)
           .eq('id', 'global')
           .maybeSingle()
 
@@ -998,6 +1027,7 @@ export async function publishData() {
       }
 
       const syncGlobalSnapshot = globalConfigDirty
+      const syncBrandSnapshot = brandConfigDirty
       const syncGlobalTimestamp = globalConfigTimestamp
       const localCurrentSnapshot = loadData()
 
@@ -1100,11 +1130,16 @@ export async function publishData() {
       if (syncGlobalSnapshot) {
         const configPayload = {
           id: 'global',
-          brand: localCurrentSnapshot.brand,
           plan: localCurrentSnapshot.plan,
           exercises_library:
             localCurrentSnapshot.exercisesLibrary,
           updated_at: new Date().toISOString(),
+        }
+
+        // Só reenvia brand quando a marca foi alterada. Publicar
+        // biblioteca/plano não precisa reenviar a logo embutida.
+        if (syncBrandSnapshot) {
+          configPayload.brand = localCurrentSnapshot.brand
         }
 
         const { error: configError } = await supabase
@@ -1121,6 +1156,7 @@ export async function publishData() {
           globalConfigTimestamp === syncGlobalTimestamp
         ) {
           globalConfigDirty = false
+          brandConfigDirty = false
           persistPendingQueue()
         }
       }
@@ -1165,6 +1201,11 @@ export function createLibraryExercise(exercise) {
     video: exercise?.video || '',
     group: exercise?.group || '',
   }
+}
+
+export function markBrandConfigDirty() {
+  brandConfigDirty = true
+  markGlobalConfigDirty()
 }
 
 export function markGlobalConfigDirty() {
@@ -1272,7 +1313,7 @@ export function addLibraryExerciseToWorkout(
 */
 
 export async function uploadLogo(dataUrl) {
-  markGlobalConfigDirty()
+  markBrandConfigDirty()
   return { logo: dataUrl }
 }
 
