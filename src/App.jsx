@@ -19,7 +19,11 @@ function ProtectedStudent({ children }) {
 }
 
 function ProtectedAdmin({ children }) {
-  const { admin } = useAuth()
+  const { admin, adminLoading } = useAuth()
+
+  if (adminLoading) {
+    return <div className="min-h-dvh bg-ink-950 px-4 py-8 text-zinc-300">Carregando...</div>
+  }
 
   if (!admin) {
     return <Navigate to="/personal" replace />

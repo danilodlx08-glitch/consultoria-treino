@@ -6,7 +6,6 @@ const PENDING_QUEUE_KEY = 'dl_consultoria_pending_queue_v1'
 const STUDENT_CACHE_PREFIX = 'dl_student_session_'
 const PBKDF2_ITERATIONS = 100000
 
-export const ADMIN_PASSWORD = 'admin17249'
 export const WHATSAPP_NUMBER = '5527996247906'
 
 /*
@@ -308,6 +307,7 @@ function normalizeStudent(student, templateWorkouts) {
     name: source.name || source.nome || 'Aluno',
     code: String(source.code || generateAccessCode()).toUpperCase(),
     password: String(source.password || ''),
+    _passwordToSet: String(source._passwordToSet || ''),
     active: source.active !== false,
     updatedAt: source.updatedAt || source.updated_at || null,
     dataVersion: Number(source.dataVersion || source.data_version || 1),
@@ -416,7 +416,6 @@ function studentToRow(student) {
     id: student.id,
     nome: student.name,
     code: student.code,
-    password: student.password,
     active: student.active !== false,
     active_days: Array.isArray(student.activeDays)
       ? student.activeDays
@@ -436,7 +435,7 @@ function rowToStudent(row, templateWorkouts) {
       id: row.id,
       name: row.nome || row.name || 'Aluno',
       code: row.code,
-      password: row.password,
+      password: '',
       active: row.active,
       activeDays: row.active_days || row.activeDays,
       workouts: row.workouts,
@@ -588,31 +587,13 @@ export async function checkStudentVersion(code, password) {
   }
 
   try {
-    const { data: row, error } = await supabase
-      .from('alunos')
-      .select('id, password, active, data_version')
-      .eq('code', cleanCode)
-      .maybeSingle()
+    const { data: row, error } = await supabase.rpc('student_check', {
+      p_code: cleanCode,
+      p_password: cleanPass,
+    })
 
-    if (error) {
-      console.error('[LOGIN ALUNO] Erro real do Supabase:', error)
-      throw error
-    }
-
-    if (!row) {
-      throw new Error(
-        'Código de acesso inválido ou aluno não encontrado.'
-      )
-    }
-
-    if (String(row.password || '').trim() !== cleanPass) {
-      throw new Error('Senha incorreta. Verifique os seus dados.')
-    }
-
-    if (row.active === false) {
-      throw new Error(
-        'Este acesso encontra-se desativado. Contacte o professor.'
-      )
+    if (error || !row?.id) {
+      throw new Error('Código ou senha inválidos.')
     }
 
     return await processVersionCheckResult(
@@ -709,7 +690,7 @@ async function processVersionCheckResult(
 |--------------------------------------------------------------------------
 */
 
-export async function fetchSingleStudentData(studentId, code) {
+export async function fetchSingleStudentData(studentId, code, password) {
   if (!isOnline()) {
     throw new Error(
       'Sem conexão com a internet. Não foi possível atualizar os treinos.'
@@ -722,11 +703,10 @@ export async function fetchSingleStudentData(studentId, code) {
 
   const cleanCode = String(code).trim().toUpperCase()
 
-  const { data: row, error } = await supabase
-    .from('alunos')
-    .select('*')
-    .eq('id', studentId)
-    .single()
+  const { data: row, error } = await supabase.rpc('student_fetch', {
+    p_code: cleanCode,
+    p_password: String(password || '').trim(),
+  })
 
   if (error || !row) {
     console.error('[LOGIN ALUNO] Erro no download da ficha:', error)
@@ -754,7 +734,7 @@ export async function fetchSingleStudentData(studentId, code) {
   const cacheSaved = await saveStudentCache(
     cleanCode,
     student,
-    student.password
+    String(password || '').trim()
   )
 
   if (!cacheSaved) {
@@ -857,7 +837,7 @@ export async function fetchData() {
 
   try {
     const { data: alunosData, error: alunosError } =
-      await supabase.from('alunos').select('*')
+      await supabase.from('alunos').select('id, nome, code, active, active_days, workouts, evaluations, data_version, updated_at, created_at')
 
     if (alunosError) throw alunosError
 
@@ -1049,9 +1029,20 @@ export async function publishData() {
 
         const row = studentToRow(payloadStudent)
 
-        const { error } = await supabase
+        let { error } = await supabase
           .from('alunos')
           .upsert(row, { onConflict: 'id' })
+
+        if (!error && student._passwordToSet) {
+          const passwordResult = await supabase.rpc(
+            'admin_set_student_password',
+            {
+              p_student_id: studentId,
+              p_password: student._passwordToSet,
+            }
+          )
+          error = passwordResult.error
+        }
 
         if (error) {
           errors.push(error)
@@ -1081,6 +1072,8 @@ export async function publishData() {
                 item.id === studentId
                   ? {
                       ...item,
+                      password: '',
+                      _passwordToSet: '',
                       dataVersion: nextVersion,
                     }
                   : item
