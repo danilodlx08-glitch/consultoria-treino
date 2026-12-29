@@ -43,6 +43,7 @@ import {
   markStudentAsPending,
   removeStudentRecord,
   markGlobalConfigDirty,
+  markBrandConfigDirty,
 } from '../storage'
 
 const DAYS = ['A', 'B', 'C', 'D', 'E']
@@ -262,7 +263,7 @@ export default function AdminPanel() {
   }
 
   function resetLogo() {
-    markGlobalConfigDirty()
+    markBrandConfigDirty()
     persist({
       ...data,
       brand: {
