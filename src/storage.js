@@ -30,12 +30,18 @@ export function createId() {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
 }
 
+function randomFromAlphabet(alphabet, length) {
+  const values = new Uint32Array(length)
+  crypto.getRandomValues(values)
+  return Array.from(values, (value) => alphabet[value % alphabet.length]).join('')
+}
+
 export function generateAccessCode() {
-  return `DL${Math.random().toString(36).slice(2, 6).toUpperCase()}`
+  return `DL${randomFromAlphabet('ABCDEFGHJKLMNPQRSTUVWXYZ23456789', 6)}`
 }
 
 export function generatePassword() {
-  return Math.random().toString(36).slice(2, 8)
+  return randomFromAlphabet('ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789', 10)
 }
 
 export function cloneWorkouts(source) {
@@ -582,10 +588,6 @@ export async function checkStudentVersion(code, password) {
   }
 
   try {
-    console.log('[LOGIN ALUNO] Consultando Supabase...', {
-      code: cleanCode,
-    })
-
     const { data: row, error } = await supabase
       .from('alunos')
       .select('id, password, active, data_version')
@@ -612,12 +614,6 @@ export async function checkStudentVersion(code, password) {
         'Este acesso encontra-se desativado. Contacte o professor.'
       )
     }
-
-    console.log('[LOGIN ALUNO] Credenciais validadas.', {
-      studentId: row.id,
-      remoteVersion: row.data_version,
-      localVersion: localCache?.dataVersion,
-    })
 
     return await processVersionCheckResult(
       row.id,
@@ -726,11 +722,6 @@ export async function fetchSingleStudentData(studentId, code) {
 
   const cleanCode = String(code).trim().toUpperCase()
 
-  console.log('[LOGIN ALUNO] Baixando ficha completa...', {
-    studentId,
-    code: cleanCode,
-  })
-
   const { data: row, error } = await supabase
     .from('alunos')
     .select('*')
@@ -774,8 +765,6 @@ export async function fetchSingleStudentData(studentId, code) {
 
   delete student.password
   delete student._hasRemoteUpdate
-
-  console.log('[LOGIN ALUNO] Ficha carregada com sucesso.')
 
   return student
 }
