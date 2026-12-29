@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { ExternalLink, LogOut, RefreshCw, X, Play, Timer, MessageCircle, Link2, CheckCircle2, Trophy, Lightbulb, ArrowLeft, Activity, Scale, Flame, UserCheck, ChevronRight, ChevronLeft, AlertCircle, Loader2, Dumbbell, ThumbsUp, Award, Zap, ShieldCheck, FileText, TrendingUp, ArrowUpRight, ArrowDownRight, Minus, Sparkles, FlameKindling, Home } from 'lucide-react'
 import Logo from '../components/Logo.jsx'
 import { useAuth } from '../auth.jsx'
-import { fetchSingleStudentData } from '../storage'
+import { fetchSingleStudentData, WHATSAPP_NUMBER } from '../storage'
 
 const DAYS = ['A', 'B', 'C', 'D', 'E']
 
@@ -112,6 +112,9 @@ export default function StudentArea() {
   const [updateAvailable, setUpdateAvailable] = useState(false)
   const [loadingUpdate, setLoadingUpdate] = useState(false)
   const [syncMessage, setSyncMessage] = useState('')
+  const [showUpdatePassword, setShowUpdatePassword] = useState(false)
+  const [updatePassword, setUpdatePassword] = useState('')
+  const [updateError, setUpdateError] = useState('')
 
   const student = studentSession?.student
 
@@ -137,7 +140,20 @@ export default function StudentArea() {
   const activeDays = Array.isArray(student?.activeDays) && student.activeDays.length > 0
     ? DAYS.filter((day) => student.activeDays.includes(day))
     : DAYS
-  const evaluations = student?.evaluations || []
+  const evaluations = useMemo(() => {
+    const list = Array.isArray(student?.evaluations) ? [...student.evaluations] : []
+    const time = (ev) => {
+      const created = Date.parse(ev?.createdAt || '')
+      if (!Number.isNaN(created)) return created
+      const parts = String(ev?.date || '').split('/')
+      if (parts.length === 3) {
+        const parsed = Date.parse(`${parts[2]}-${parts[1]}-${parts[0]}`)
+        if (!Number.isNaN(parsed)) return parsed
+      }
+      return 0
+    }
+    return list.sort((a, b) => time(a) - time(b))
+  }, [student?.evaluations])
   const latestEvaluation = evaluations.length > 0 ? evaluations[evaluations.length - 1] : null
 
   useEffect(() => {
@@ -212,26 +228,7 @@ export default function StudentArea() {
 
   const sortedExercises = useMemo(() => {
     if (selectedWorkoutDay === 'ALL') return []
-    const original = workout.exercises || []
-    const groupedMap = new Map()
-    const ungrouped = []
-    original.forEach((ex) => {
-      const groupKey = (ex.group || '').trim()
-      if (groupKey) {
-        if (!groupedMap.has(groupKey)) {
-          groupedMap.set(groupKey, [])
-        }
-        groupedMap.get(groupKey).push(ex)
-      } else {
-        ungrouped.push(ex)
-      }
-    })
-    const result = []
-    groupedMap.forEach((exercisesInGroup) => {
-      result.push(...exercisesInGroup)
-    })
-    result.push(...ungrouped)
-    return result
+    return workout.exercises || []
   }, [workout.exercises, selectedWorkoutDay])
 
   const structuredExercises = useMemo(() => {
@@ -248,6 +245,26 @@ export default function StudentArea() {
   }, [sortedExercises, exerciseProgress])
 
   const progressPercent = totalExercises > 0 ? Math.round((completedCount / totalExercises) * 100) : 0
+  const progressStorageKey = student?.id && selectedWorkoutDay && selectedWorkoutDay !== 'ALL'
+    ? `dl_workout_progress_${student.id}_${selectedWorkoutDay}_${new Date().toISOString().slice(0, 10)}`
+    : ''
+
+  useEffect(() => {
+    if (!progressStorageKey) return
+    try {
+      const saved = JSON.parse(localStorage.getItem(progressStorageKey) || '{}')
+      setExerciseProgress(saved && typeof saved === 'object' ? saved : {})
+    } catch {
+      setExerciseProgress({})
+    }
+  }, [progressStorageKey])
+
+  useEffect(() => {
+    if (!progressStorageKey) return
+    try {
+      localStorage.setItem(progressStorageKey, JSON.stringify(exerciseProgress))
+    } catch {}
+  }, [progressStorageKey, exerciseProgress])
 
   useEffect(() => {
     let interval = null
@@ -331,26 +348,38 @@ export default function StudentArea() {
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
   }
 
-  async function handleApplyUpdate() {
-    if (!student?.id || !student?.code) return
+  function handleApplyUpdate() {
+    setUpdatePassword('')
+    setUpdateError('')
+    setShowUpdatePassword(true)
+  }
+
+  async function submitApplyUpdate(event) {
+    event.preventDefault()
+    if (!student?.id || !student?.code || !updatePassword) return
     try {
-      const password = window.prompt('Confirme sua senha para baixar a atualização:')
-      if (!password) return
       setLoadingUpdate(true)
-      const freshData = await fetchSingleStudentData(student.id, student.code, password)
+      setUpdateError('')
+      const freshData = await fetchSingleStudentData(student.id, student.code, updatePassword)
       if (freshData) {
         updateStudentSession({
           ...studentSession,
           student: freshData,
         })
         setUpdateAvailable(false)
+        setShowUpdatePassword(false)
+        setUpdatePassword('')
         setSyncMessage('Treinos atualizados com sucesso!')
         setTimeout(() => setSyncMessage(''), 3000)
       }
     } catch (err) {
       console.error('Erro ao baixar nova versão:', err)
-      setSyncMessage('Erro ao baixar atualizações. Verifique sua conexão.')
-      setTimeout(() => setSyncMessage(''), 3000)
+      const message = String(err?.message || '').toLowerCase()
+      setUpdateError(
+        message.includes('inválid') || message.includes('invalid')
+          ? 'Senha incorreta. Confira e tente de novo.'
+          : 'Não foi possível baixar agora. Verifique sua conexão e tente de novo.'
+      )
     } finally {
       setLoadingUpdate(false)
     }
@@ -368,7 +397,7 @@ export default function StudentArea() {
     const message = encodeURIComponent(
       `Olá Danilo! Aqui estão as cargas e o feedback de *${studentName}* referentes ao *${workoutTitle}* (${currentDay}):\n\n${exercisesList}\n\nObservações / Dúvidas:`
     )
-    const phone = '5527996247906'
+    const phone = WHATSAPP_NUMBER
     window.open(`https://wa.me/${phone}?text=${message}`, '_blank', 'noopener,noreferrer')
   }
 
@@ -377,7 +406,7 @@ export default function StudentArea() {
     const message = encodeURIComponent(
       `Olá Danilo! Estou treinando aqui e gostaria de tirar uma dúvida ou sugerir alguma mudança. Está disponível? (${studentName})`
     )
-    const phone = '5527996247906'
+    const phone = WHATSAPP_NUMBER
     window.open(`https://wa.me/${phone}?text=${message}`, '_blank', 'noopener,noreferrer')
   }
 
@@ -404,7 +433,15 @@ export default function StudentArea() {
   function openVideo(exercise) {
     const videoId = youtubeId(exercise.video)
     if (!videoId) {
-      window.open(exercise.video, '_blank', 'noopener,noreferrer')
+      try {
+        const url = new URL(exercise.video)
+        const allowed = ['youtube.com', 'www.youtube.com', 'm.youtube.com', 'youtu.be']
+        if (url.protocol !== 'https:' || !allowed.includes(url.hostname)) throw new Error('invalid')
+        window.open(url.href, '_blank', 'noopener,noreferrer')
+      } catch {
+        setSyncMessage('Link de vídeo inválido. Avise o professor.')
+        setTimeout(() => setSyncMessage(''), 3000)
+      }
       return
     }
     setSelectedVideo({
@@ -675,20 +712,7 @@ export default function StudentArea() {
                 const wData = workouts[dKey]
                 const exList = wData?.exercises || []
                 
-                const groupedMap = new Map()
-                const ungrouped = []
-                exList.forEach((ex) => {
-                  const groupKey = (ex.group || '').trim()
-                  if (groupKey) {
-                    if (!groupedMap.has(groupKey)) groupedMap.set(groupKey, [])
-                    groupedMap.get(groupKey).push(ex)
-                  } else {
-                    ungrouped.push(ex)
-                  }
-                })
-                const allOrdered = []
-                groupedMap.forEach((groupItems) => allOrdered.push(...groupItems))
-                allOrdered.push(...ungrouped)
+                const allOrdered = exList
                 const blocksForDay = getStructuredBlocks(allOrdered)
 
                 return (
@@ -1620,6 +1644,31 @@ export default function StudentArea() {
         </div>
       )}
 
+      {showUpdatePassword && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-sm">
+          <form onSubmit={submitApplyUpdate} className="w-full max-w-sm rounded-3xl border border-gold-400/40 bg-ink-900 p-6 shadow-2xl text-white">
+            <h3 className="font-display text-xl uppercase">Atualizar treino</h3>
+            <p className="mt-2 text-sm text-zinc-300">Confirme sua senha para baixar a nova planilha.</p>
+            <label className="mt-5 block text-xs uppercase tracking-[0.18em] text-gold-400">
+              Senha
+              <input
+                type="password"
+                autoComplete="current-password"
+                value={updatePassword}
+                onChange={(e) => setUpdatePassword(e.target.value)}
+                className="mt-2 w-full rounded-xl border border-white/15 bg-ink-800 px-4 py-3 text-base text-white outline-none focus:border-gold-400/50"
+                autoFocus
+              />
+            </label>
+            {updateError && <p className="mt-3 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{updateError}</p>}
+            <div className="mt-5 grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => setShowUpdatePassword(false)} className="rounded-xl border border-white/15 py-3 text-xs font-bold uppercase text-zinc-300">Cancelar</button>
+              <button type="submit" disabled={loadingUpdate || !updatePassword} className="rounded-xl bg-gold-400 py-3 text-xs font-bold uppercase text-ink-950 disabled:opacity-50">{loadingUpdate ? 'Baixando...' : 'Atualizar'}</button>
+            </div>
+          </form>
+        </div>
+      )}
+
       {/* Modais de Avaliação, Vídeos e Observações */}
       {isEvaluationOpen && (
         <div
@@ -1686,7 +1735,7 @@ export default function StudentArea() {
                     className="bg-ink-800 border border-gold-400/40 rounded-lg px-3 py-1.5 text-xs text-gold-300 font-bold uppercase focus:outline-none"
                   >
                     {evaluations.map((ev, idx) => {
-                      const evKey = evaluationKey(ev, evaluations.indexOf(ev))
+                      const evKey = evaluationKey(ev, idx)
                       return (
                         <option key={evKey} value={evKey}>
                           {ev.date || `Avaliação ${idx + 1}`}
@@ -1786,8 +1835,8 @@ export default function StudentArea() {
                       onChange={(e) => setCompareId1(e.target.value)}
                       className="w-full bg-ink-800 border border-white/15 rounded-xl px-3 py-2 text-xs text-white font-bold uppercase focus:outline-none"
                     >
-                      {evaluations.map((ev) => {
-                        const evKey = evaluationKey(ev, evaluations.indexOf(ev))
+                      {evaluations.map((ev, idx) => {
+                        const evKey = evaluationKey(ev, idx)
                         return <option key={evKey} value={evKey}>{ev.date}</option>
                       })}
                     </select>
@@ -1799,8 +1848,8 @@ export default function StudentArea() {
                       onChange={(e) => setCompareId2(e.target.value)}
                       className="w-full bg-ink-800 border border-white/15 rounded-xl px-3 py-2 text-xs text-white font-bold uppercase focus:outline-none"
                     >
-                      {evaluations.map((ev) => {
-                        const evKey = evaluationKey(ev, evaluations.indexOf(ev))
+                      {evaluations.map((ev, idx) => {
+                        const evKey = evaluationKey(ev, idx)
                         return <option key={evKey} value={evKey}>{ev.date}</option>
                       })}
                     </select>

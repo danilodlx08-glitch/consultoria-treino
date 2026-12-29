@@ -104,6 +104,7 @@ export default function AdminPanel() {
   const [day, setDay] = useState('A')
   const [saved, setSaved] = useState('')
   const [publishing, setPublishing] = useState(false)
+  const [loadError, setLoadError] = useState('')
   const [logoError, setLogoError] = useState('')
   const [selectedStudentId, setSelectedStudentId] = useState('')
   const [expandedExercises, setExpandedExercises] = useState({})
@@ -139,11 +140,15 @@ export default function AdminPanel() {
     fetchData()
       .then((next) => {
         if (!active) return
+        setLoadError('')
         setData(next)
         setSelectedStudentId((current) => current || next.students[0]?.id || '')
       })
       .catch((error) => {
         console.error('Erro ao carregar dados do Supabase:', error)
+        if (active) {
+          setLoadError('Não foi possível carregar os dados do servidor. Você está vendo a cópia deste aparelho. Recarregue a página antes de publicar para não sobrescrever dados novos.')
+        }
       })
     return () => {
       active = false
@@ -198,6 +203,10 @@ export default function AdminPanel() {
 
   async function handlePublish() {
     if (publishing) return
+    if (loadError) {
+      setSaved(loadError)
+      return
+    }
     setPublishing(true)
     setSaved('Publicando alterações...')
     try {
@@ -229,7 +238,7 @@ export default function AdminPanel() {
     return new Promise((resolve, reject) => {
       const reader = new FileReader()
       reader.onload = () => resolve(reader.result)
-      reader.onerror = () => reject(new Error('Falha ao ler o ficheiro'))
+      reader.onerror = () => reject(new Error('Falha ao ler o arquivo'))
       reader.readAsDataURL(file)
     })
   }
@@ -239,7 +248,7 @@ export default function AdminPanel() {
     event.target.value = ''
     if (!file) return
     if (!file.type.startsWith('image/')) {
-      setLogoError('Envie um ficheiro de imagem (PNG, JPG, WEBP ou SVG).')
+      setLogoError('Envie um arquivo de imagem (PNG, JPG, WEBP ou SVG).')
       return
     }
     if (file.size > 4 * 1024 * 1024) {
@@ -258,7 +267,7 @@ export default function AdminPanel() {
       })
       setLogoError('')
     } catch {
-      setLogoError('Não foi possível carregar a imagem. Tente outro ficheiro.')
+      setLogoError('Não foi possível carregar a imagem. Tente outro arquivo.')
     }
   }
 
@@ -514,6 +523,8 @@ export default function AdminPanel() {
     e.preventDefault()
     if (!evaluatingStudent) return
     const newEvaluation = {
+      id: createId(),
+      createdAt: new Date().toISOString(),
       date: evaluationForm.date || new Date().toLocaleDateString('pt-BR'),
       sex: evaluationForm.sex,
       age: Number(evaluationForm.age) || 0,
@@ -761,6 +772,7 @@ export default function AdminPanel() {
       planCount: '5',
     })
     setTab('workouts')
+    setSaved('Aluno cadastrado neste aparelho. Publique agora para ativar o acesso e limpar a senha pendente.')
   }
 
   function saveStudentCredentials(studentId) {
@@ -782,7 +794,7 @@ export default function AdminPanel() {
     const targetStudent = updatedStudents.find((s) => s.id === studentId)
     if (targetStudent) markStudentAsPending(targetStudent)
     setEditingStudentCredsId(null)
-    setSaved('Credenciais e planilhas do aluno atualizadas!')
+    setSaved(newPass ? 'Nova senha pronta. Publique agora para ativar e limpar a senha pendente.' : 'Credenciais e planilhas do aluno atualizadas!')
     setTimeout(() => setSaved(''), 2200)
   }
 
@@ -886,6 +898,11 @@ export default function AdminPanel() {
         </div>
       </header>
       <main className="mx-auto max-w-md px-4 py-6 pb-28">
+        {loadError && (
+          <p className="mb-4 rounded-xl bg-red-500/15 px-3.5 py-3 text-xs font-semibold text-red-300 border border-red-500/30">
+            {loadError}
+          </p>
+        )}
         {saved && (
           <p className="mb-4 flex items-center gap-2 rounded-xl bg-gold-400/25 px-3.5 py-3 text-xs font-semibold text-gold-300 border border-gold-400/30">
             <CheckCircle2 size={16} />

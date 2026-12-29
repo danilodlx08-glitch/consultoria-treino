@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import Logo from '../components/Logo.jsx'
 import BrandFrame from '../components/BrandFrame.jsx'
+import { WHATSAPP_NUMBER } from '../storage'
 
 const benefits = [
   { icon: Dumbbell, title: 'Treino A a E', text: 'Planilha completa, objetiva e pronta para usar na academia.' },
@@ -32,7 +33,7 @@ const fixedPlan = {
 }
 
 export default function LandingPage() {
-  const whatsappUrl = `https://wa.me/5527996247906?text=${encodeURIComponent(
+  const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
     'Olá Danilo! Tenho interesse na consultoria online de treino.'
   )}`
 
