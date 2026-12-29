@@ -519,7 +519,7 @@ export default function AdminPanel() {
       age: Number(evaluationForm.age) || 0,
       activityFactor: Number(evaluationForm.activityFactor) || 1.375,
       weight: Number(evaluationForm.weight) || 0,
-      height: Number(evaluationForm.height) || 0,
+      height: (() => { const rawHeight = Number(evaluationForm.height) || 0; return rawHeight > 3 ? Number((rawHeight / 100).toFixed(2)) : rawHeight })(),
       fatPercentage: Number(evaluationForm.fatPercentage) || 0,
       leanMass: Number(evaluationForm.leanMass) || 0,
       tmb: Number(evaluationForm.tmb) || 0,
