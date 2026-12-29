@@ -135,10 +135,10 @@ const defaultData = {
   },
 
   plan: {
-    name: 'Plano Único',
-    price: 200,
+    name: 'Plano Mensal',
+    price: 149.99,
     description:
-      'Consultoria individual de treino online com periodização, ajustes mensais e acompanhamento direto com Danilo Lopes.',
+      'Consultoria individual de treino online com periodização, ajustes semanais e acompanhamento direto com Danilo Lopes.',
     includes: [
       'Planilhas personalizadas de A a E',
       'Ajustes conforme evolução',
