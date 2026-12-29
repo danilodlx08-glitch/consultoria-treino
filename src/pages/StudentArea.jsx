@@ -334,8 +334,10 @@ export default function StudentArea() {
   async function handleApplyUpdate() {
     if (!student?.id || !student?.code) return
     try {
+      const password = window.prompt('Confirme sua senha para baixar a atualização:')
+      if (!password) return
       setLoadingUpdate(true)
-      const freshData = await fetchSingleStudentData(student.id, student.code)
+      const freshData = await fetchSingleStudentData(student.id, student.code, password)
       if (freshData) {
         updateStudentSession({
           ...studentSession,

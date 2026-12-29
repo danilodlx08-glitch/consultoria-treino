@@ -740,6 +740,7 @@ export default function AdminPanel() {
       name: studentForm.name.trim(),
       code,
       password,
+      _passwordToSet: password,
       active: true,
       activeDays: DAYS.slice(0, count),
       _hasRemoteUpdate: true,
@@ -767,14 +768,14 @@ export default function AdminPanel() {
     const newPass = editStudentForm.password.trim()
     const count = Math.max(1, Math.min(5, Number(editStudentForm.planCount) || 5))
     const activeDays = DAYS.slice(0, count)
-    if (!newCode || !newPass) return
+    if (!newCode) return
     if (data.students.some((st) => (st.code || '').trim().toUpperCase() === newCode && st.id !== studentId)) {
       alert('Já existe outro aluno cadastrado com este código.')
       return
     }
     const updatedStudents = data.students.map((st) =>
       st.id === studentId
-        ? { ...st, code: newCode, password: newPass, activeDays, _hasRemoteUpdate: true, updatedAt: new Date().toISOString() }
+        ? { ...st, code: newCode, password: newPass || st.password || '', _passwordToSet: newPass || st._passwordToSet || '', activeDays, _hasRemoteUpdate: true, updatedAt: new Date().toISOString() }
         : st
     )
     persist({ ...data, students: updatedStudents })
@@ -817,6 +818,10 @@ export default function AdminPanel() {
   }
 
   function copyCredentials(student) {
+    if (!student.password) {
+      alert('A senha atual está protegida. Gere uma nova em Editar Acesso para copiar.')
+      return
+    }
     const text = `Acesso Danilo Lopes\nCódigo: ${student.code}\nSenha: ${student.password}`
     if (navigator.clipboard?.writeText) {
       navigator.clipboard.writeText(text)
@@ -1446,7 +1451,7 @@ export default function AdminPanel() {
                                 <input
                                   value={editStudentForm.password}
                                   onChange={(e) => setEditStudentForm({ ...editStudentForm, password: e.target.value })}
-                                  placeholder="Nova senha"
+                                  placeholder="Nova senha (vazio mantém a atual)"
                                   className="w-full rounded-lg border border-white/15 bg-ink-800 px-3 py-2 text-sm text-white outline-none"
                                 />
                                 <div>
@@ -1484,13 +1489,13 @@ export default function AdminPanel() {
                               <div className="mt-1 flex items-center justify-between">
                                 <div>
                                   <p className="text-sm text-zinc-300 font-medium">Código: <span className="text-white font-bold">{student.code}</span></p>
-                                  <p className="text-sm text-zinc-300 font-medium">Senha: <span className="text-white font-bold">{student.password}</span></p>
+                                  <p className="text-sm text-zinc-300 font-medium">Senha: <span className="text-white font-bold">{student.password || 'protegida'}</span></p>
                                   <p className="text-xs text-gold-400 font-medium mt-0.5">Planilhas ativas: <span className="font-bold">{activeCount} ({DAYS.slice(0, activeCount).join(', ')})</span></p>
                                 </div>
                                 <button
                                   onClick={() => {
                                     setEditingStudentCredsId(student.id)
-                                    setEditStudentForm({ code: student.code, password: student.password, planCount: String(activeCount) })
+                                    setEditStudentForm({ code: student.code, password: '', planCount: String(activeCount) })
                                   }}
                                   className="text-xs font-bold text-gold-400 hover:text-gold-300 underline"
                                 >

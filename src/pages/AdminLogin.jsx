@@ -7,13 +7,15 @@ import { useAuth } from '../auth.jsx'
 export default function AdminLogin() {
   const { loginAdmin } = useAuth()
   const navigate = useNavigate()
+  const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault()
-    if (!loginAdmin(password)) {
-      setError('Senha de administrador invalida.')
+    setError('')
+    if (!(await loginAdmin(email, password))) {
+      setError('E-mail ou senha de administrador inválidos.')
       return
     }
     navigate('/personal/painel')
@@ -30,6 +32,17 @@ export default function AdminLogin() {
         <h1 className="mt-8 font-display text-3xl uppercase">Painel do Personal</h1>
         <p className="mt-2 text-sm text-zinc-400">Acesso exclusivo para gestao de treinos, alunos e vendas.</p>
         <form onSubmit={handleSubmit} className="mt-8 space-y-4">
+          <label className="block text-xs uppercase tracking-[0.18em] text-gold-400">
+            E-mail do administrador
+            <input
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="mt-2 w-full rounded-xl border border-white/10 bg-ink-800 px-4 py-3 text-sm text-white"
+              placeholder="seu@email.com"
+            />
+          </label>
           <label className="block text-xs uppercase tracking-[0.18em] text-gold-400">
             Senha do administrador
             <input
