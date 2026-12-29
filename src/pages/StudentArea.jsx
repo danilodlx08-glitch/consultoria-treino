@@ -780,7 +780,7 @@ export default function StudentArea() {
                                               className="h-full w-full relative flex items-center justify-center group"
                                             >
                                               {videoId ? (
-                                                <img loading="lazy"
+                                                <img
                                                   src={`https://img.youtube.com/vi/${videoId}/hqdefault.jpg`}
                                                   alt={exercise.name}
                                                   className="h-full w-full object-cover opacity-75 group-hover:scale-105 transition"
@@ -828,7 +828,7 @@ export default function StudentArea() {
                                       className="h-full w-full relative flex items-center justify-center group"
                                     >
                                       {videoId ? (
-                                        <img loading="lazy"
+                                        <img
                                           src={`https://img.youtube.com/vi/${videoId}/hqdefault.jpg`}
                                           alt={exercise.name}
                                           className="h-full w-full object-cover opacity-75 group-hover:scale-105 transition"
@@ -996,7 +996,7 @@ export default function StudentArea() {
                                     >
                                       {videoId ? (
                                         <>
-                                          <img loading="lazy"
+                                          <img
                                             src={`https://img.youtube.com/vi/${videoId}/hqdefault.jpg`}
                                             alt={exercise.name}
                                             className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105"
@@ -1275,7 +1275,7 @@ export default function StudentArea() {
                                     onClick={() => openVideo(exercise)}
                                     className="group relative h-full w-full flex items-center justify-center"
                                   >
-                                    <img loading="lazy"
+                                    <img
                                       src={`https://img.youtube.com/vi/${videoId}/hqdefault.jpg`}
                                       alt={exercise.name}
                                       className="absolute inset-0 h-full w-full object-cover opacity-80 group-hover:scale-105 transition"
