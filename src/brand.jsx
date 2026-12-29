@@ -1,19 +1,19 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { fetchBrandConfig, loadData, logoSrc, subscribeData } from './storage'
 
-const BrandContext = createContext({ logo: '/api/logo', refresh: () => {} })
+const BrandContext = createContext({ logo: '/logo.png', refresh: () => {} })
 
 export function BrandProvider({ children }) {
-  const [logo, setLogo] = useState(() => logoSrc(loadData().brand?.logo || '/api/logo'))
+  const [logo, setLogo] = useState(() => logoSrc(loadData().brand?.logo || '/logo.png'))
 
   async function refresh() {
     const data = await fetchBrandConfig()
-    setLogo(logoSrc(data.brand?.logo || '/api/logo'))
+    setLogo(logoSrc(data.brand?.logo || '/logo.png'))
   }
 
   useEffect(() => {
     const stop = subscribeData((data) => {
-      setLogo(logoSrc(data.brand?.logo || '/api/logo'))
+      setLogo(logoSrc(data.brand?.logo || '/logo.png'))
     })
     return stop
   }, [])

@@ -147,18 +147,7 @@ const defaultData = {
     ],
   },
 
-  students: [
-    {
-      id: 'demo-aluno',
-      name: 'Aluno Demo',
-      code: 'ALUNO01',
-      password: 'treino123',
-      active: true,
-      updatedAt: null,
-      dataVersion: 1,
-      evaluations: [],
-    },
-  ],
+  students: [],
 
   workouts: {
     A: {
@@ -395,7 +384,15 @@ export function saveLocalData(data) {
   try {
     if (typeof localStorage === 'undefined') return false
 
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
+    const sanitized = clone(data)
+    if (Array.isArray(sanitized.students)) {
+      sanitized.students = sanitized.students.map((student) => ({
+        ...student,
+        password: '',
+        _passwordToSet: '',
+      }))
+    }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(sanitized))
     notifyLocalChange(data)
 
     return true
@@ -889,7 +886,8 @@ export async function fetchData() {
           .eq('id', 'global')
           .maybeSingle()
 
-      if (!configError && configRow) {
+      if (configError) throw configError
+      if (configRow) {
         globalConfig = {
           brand: configRow.brand || localData.brand,
           plan: configRow.plan || localData.plan,
@@ -911,7 +909,7 @@ export async function fetchData() {
     return result
   } catch (error) {
     console.error('Erro ao carregar dados:', error)
-    return localData
+    throw error
   }
 }
 
@@ -1051,8 +1049,11 @@ export async function publishData() {
             error
           )
         } else {
+          const publishedVersion = student._passwordToSet
+            ? nextVersion + 1
+            : nextVersion
           const publishedStudentObject = normalizeStudent(
-            payloadStudent,
+            { ...payloadStudent, dataVersion: publishedVersion },
             defaultData.workouts
           )
 
@@ -1074,7 +1075,7 @@ export async function publishData() {
                       ...item,
                       password: '',
                       _passwordToSet: '',
-                      dataVersion: nextVersion,
+                      dataVersion: publishedVersion,
                     }
                   : item
             )
@@ -1096,7 +1097,7 @@ export async function publishData() {
               pendingStudentWrites.get(studentId)
 
             if (latestStudent) {
-              latestStudent.dataVersion = nextVersion
+              latestStudent.dataVersion = publishedVersion
 
               pendingStudentWrites.set(
                 studentId,
