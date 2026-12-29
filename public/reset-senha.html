@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Definir nova senha - Coach Danilodlx</title>
+  <style>
+    body { margin:0; min-height:100dvh; display:grid; place-items:center; background:#09090b; color:#fff; font-family:Arial,sans-serif; padding:20px; box-sizing:border-box; }
+    main { width:min(420px,100%); background:#18181b; border:1px solid rgba(255,255,255,.12); border-radius:20px; padding:28px; box-sizing:border-box; }
+    h1 { font-size:24px; margin:0 0 8px; text-transform:uppercase; }
+    p { color:#d4d4d8; line-height:1.5; }
+    label { display:block; margin-top:18px; font-size:12px; letter-spacing:.12em; text-transform:uppercase; color:#fbbf24; }
+    input { width:100%; margin-top:8px; padding:14px; border-radius:12px; border:1px solid rgba(255,255,255,.16); background:#09090b; color:#fff; box-sizing:border-box; font-size:16px; }
+    button { width:100%; margin-top:22px; padding:15px; border:0; border-radius:12px; background:#fbbf24; color:#09090b; font-weight:700; font-size:16px; }
+    button:disabled { opacity:.55; }
+    #message { min-height:24px; margin-top:16px; }
+    .error { color:#fca5a5; } .success { color:#86efac; }
+    [hidden] { display:none !important; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Nova senha do personal</h1>
+  <p id="intro">Defina a nova senha do administrador.</p>
+
+  <form id="request-form" hidden>
+    <label>E-mail do administrador
+      <input id="email" type="email" autocomplete="email" required />
+    </label>
+    <button id="request-button" type="submit">Enviar link de recuperação</button>
+  </form>
+
+  <form id="reset-form" hidden>
+    <label>Nova senha
+      <input id="password" type="password" autocomplete="new-password" minlength="10" required />
+    </label>
+    <label>Confirmar nova senha
+      <input id="confirm" type="password" autocomplete="new-password" minlength="10" required />
+    </label>
+    <button id="reset-button" type="submit">Salvar nova senha</button>
+  </form>
+
+  <p id="message" role="status"></p>
+</main>
+<script type="module">
+  import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'
+
+  const supabase = createClient('https://pbtmbgcilxwckpbmcutx.supabase.co', 'sb_publishable_SR_Rn6n8t44rNjwsgZi4tQ_drRvCPLk', {
+    auth: { detectSessionInUrl: false, persistSession: false }
+  })
+  const message = document.querySelector('#message')
+  const requestForm = document.querySelector('#request-form')
+  const resetForm = document.querySelector('#reset-form')
+
+  function show(text, kind = '') {
+    message.textContent = text
+    message.className = kind
+  }
+
+  const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''))
+  const accessToken = hash.get('access_token')
+  const refreshToken = hash.get('refresh_token')
+  const type = hash.get('type')
+
+  if (accessToken && refreshToken && type === 'recovery') {
+    const { error } = await supabase.auth.setSession({
+      access_token: accessToken,
+      refresh_token: refreshToken
+    })
+    history.replaceState(null, '', window.location.pathname)
+    if (error) {
+      show('Link inválido ou expirado. Peça um novo link abaixo.', 'error')
+      requestForm.hidden = false
+    } else {
+      resetForm.hidden = false
+    }
+  } else {
+    document.querySelector('#intro').textContent = 'Informe seu e-mail para receber o link e definir uma nova senha.'
+    requestForm.hidden = false
+  }
+
+  requestForm.addEventListener('submit', async (event) => {
+    event.preventDefault()
+    const button = document.querySelector('#request-button')
+    button.disabled = true
+    show('Enviando...')
+    const email = document.querySelector('#email').value.trim()
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: window.location.origin + '/reset-senha.html'
+    })
+    button.disabled = false
+    if (error) show('Não foi possível enviar agora. Confira o e-mail e tente de novo.', 'error')
+    else show('Link enviado. Abra seu e-mail e toque em Reset password.', 'success')
+  })
+
+  resetForm.addEventListener('submit', async (event) => {
+    event.preventDefault()
+    const password = document.querySelector('#password').value
+    const confirm = document.querySelector('#confirm').value
+    if (password !== confirm) {
+      show('As senhas não conferem.', 'error')
+      return
+    }
+    const button = document.querySelector('#reset-button')
+    button.disabled = true
+    show('Salvando...')
+    const { error } = await supabase.auth.updateUser({ password })
+    if (error) {
+      button.disabled = false
+      show('Não foi possível salvar. O link pode ter expirado; peça um novo.', 'error')
+      requestForm.hidden = false
+      return
+    }
+    await supabase.auth.signOut()
+    resetForm.hidden = true
+    show('Senha atualizada. Pode fechar esta página e me avisar no WhatsApp.', 'success')
+  })
+</script>
+</body>
+</html>
