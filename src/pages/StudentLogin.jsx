@@ -28,11 +28,9 @@ export default function StudentLogin() {
     try {
       setLoading(true)
 
-      console.log('[LOGIN ALUNO] Iniciando autenticação...')
 
       const ok = await loginStudent(code.trim(), password)
 
-      console.log('[LOGIN ALUNO] Resultado:', ok)
 
       if (!ok) {
         setError('Código ou senha inválidos.')

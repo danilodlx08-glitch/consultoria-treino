@@ -7,6 +7,17 @@ import { fetchSingleStudentData } from '../storage'
 
 const DAYS = ['A', 'B', 'C', 'D', 'E']
 
+function evaluationKey(evaluation, index = 0) {
+  return String(evaluation?.id || evaluation?.date || `avaliacao-${index}`)
+}
+
+function formatHeight(value) {
+  const height = Number(value)
+  if (!height) return '-'
+  const metres = height > 3 ? height / 100 : height
+  return `${metres.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m`
+}
+
 const COACH_TIPS = [
   "Priorize a execução correta antes de aumentar a carga.",
   "A consistência supera a intensidade ocasional. Faça o seu melhor hoje!",
@@ -86,6 +97,7 @@ export default function StudentArea() {
   const [evalTab, setEvalTab] = useState('details')
   const [compareId1, setCompareId1] = useState('')
   const [compareId2, setCompareId2] = useState('')
+  const [selectedEvaluationId, setSelectedEvaluationId] = useState('')
   const [exerciseProgress, setExerciseProgress] = useState({})
   const [timerSeconds, setTimerSeconds] = useState(0)
   const [timerActive, setTimerActive] = useState(false)
@@ -129,14 +141,21 @@ export default function StudentArea() {
   const latestEvaluation = evaluations.length > 0 ? evaluations[evaluations.length - 1] : null
 
   useEffect(() => {
-    if (evaluations.length >= 2) {
-      setCompareId1(evaluations[0].date || evaluations[0].id)
-      setCompareId2(evaluations[evaluations.length - 1].date || evaluations[evaluations.length - 1].id)
-    } else if (evaluations.length === 1) {
-      setCompareId1(evaluations[0].date || evaluations[0].id)
-      setCompareId2(evaluations[0].date || evaluations[0].id)
-    }
-  }, [isEvaluationOpen, evaluations])
+    if (evaluations.length === 0) return
+    const firstKey = evaluationKey(evaluations[0], 0)
+    const latestKey = evaluationKey(evaluations[evaluations.length - 1], evaluations.length - 1)
+    setSelectedEvaluationId((current) =>
+      evaluations.some((evaluation, index) => evaluationKey(evaluation, index) === current) ? current : latestKey
+    )
+    setCompareId1((current) =>
+      evaluations.some((evaluation, index) => evaluationKey(evaluation, index) === current) ? current : firstKey
+    )
+    setCompareId2((current) =>
+      evaluations.some((evaluation, index) => evaluationKey(evaluation, index) === current) && current !== firstKey
+        ? current
+        : latestKey
+    )
+  }, [student?.id, evaluations.length])
 
   useEffect(() => {
     if (
@@ -429,8 +448,8 @@ export default function StudentArea() {
     )
   }
 
-  const eval1 = evaluations.find((e) => (e.date || e.id) === compareId1) || latestEvaluation
-  const eval2 = evaluations.find((e) => (e.date || e.id) === compareId2) || latestEvaluation
+  const eval1 = evaluations.find((e, index) => evaluationKey(e, index) === compareId1) || evaluations[0] || latestEvaluation
+  const eval2 = evaluations.find((e, index) => evaluationKey(e, index) === compareId2) || latestEvaluation
 
   return (
     <div className="min-h-dvh bg-ink-950 pb-36 text-white relative">
@@ -1660,12 +1679,12 @@ export default function StudentArea() {
                 <div className="flex items-center justify-between bg-ink-950/60 p-3 rounded-xl border border-white/5">
                   <span className="text-xs text-zinc-400 font-medium">Selecionar Data:</span>
                   <select
-                    value={compareId1}
-                    onChange={(e) => setCompareId1(e.target.value)}
+                    value={selectedEvaluationId}
+                    onChange={(e) => setSelectedEvaluationId(e.target.value)}
                     className="bg-ink-800 border border-gold-400/40 rounded-lg px-3 py-1.5 text-xs text-gold-300 font-bold uppercase focus:outline-none"
                   >
                     {evaluations.map((ev, idx) => {
-                      const evKey = ev.date || ev.id
+                      const evKey = evaluationKey(ev, evaluations.indexOf(ev))
                       return (
                         <option key={evKey} value={evKey}>
                           {ev.date || `Avaliação ${idx + 1}`}
@@ -1675,7 +1694,7 @@ export default function StudentArea() {
                   </select>
                 </div>
                 {(() => {
-                  const evShow = evaluations.find((e) => (e.date || e.id) === compareId1) || latestEvaluation
+                  const evShow = evaluations.find((e, index) => evaluationKey(e, index) === selectedEvaluationId) || latestEvaluation
                   if (!evShow) return null
                   return (
                     <div className="space-y-5">
@@ -1690,7 +1709,7 @@ export default function StudentArea() {
                           </div>
                           <div className="rounded-xl bg-ink-800 p-3 border border-white/5">
                             <p className="text-[10px] uppercase tracking-wider text-zinc-400">Altura</p>
-                            <p className="font-display text-lg text-white font-bold">{evShow.height} m</p>
+                            <p className="font-display text-lg text-white font-bold">{formatHeight(evShow.height)}</p>
                           </div>
                           <div className="rounded-xl bg-ink-800 p-3 border border-white/5">
                             <p className="text-[10px] uppercase tracking-wider text-zinc-400">% de Gordura (%BF)</p>
@@ -1766,7 +1785,7 @@ export default function StudentArea() {
                       className="w-full bg-ink-800 border border-white/15 rounded-xl px-3 py-2 text-xs text-white font-bold uppercase focus:outline-none"
                     >
                       {evaluations.map((ev) => {
-                        const evKey = ev.date || ev.id
+                        const evKey = evaluationKey(ev, evaluations.indexOf(ev))
                         return <option key={evKey} value={evKey}>{ev.date}</option>
                       })}
                     </select>
@@ -1779,7 +1798,7 @@ export default function StudentArea() {
                       className="w-full bg-ink-800 border border-white/15 rounded-xl px-3 py-2 text-xs text-white font-bold uppercase focus:outline-none"
                     >
                       {evaluations.map((ev) => {
-                        const evKey = ev.date || ev.id
+                        const evKey = evaluationKey(ev, evaluations.indexOf(ev))
                         return <option key={evKey} value={evKey}>{ev.date}</option>
                       })}
                     </select>
